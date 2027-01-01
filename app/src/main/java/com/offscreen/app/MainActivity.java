@@ -112,7 +112,11 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("كم ساعة تبي باليوم؟").setView(input)
                 .setPositiveButton("ابدأ", (d, w) -> {
                     try {
-                        double h = Double.parseDouble(input.getText().toString().replace('٫', '.'));
+                        StringBuilder t = new StringBuilder();
+                        for (char ch : input.getText().toString().toCharArray())
+                            t.append(Character.isDigit(ch) ? String.valueOf(Character.digit(ch, 10))
+                                    : ch == '٫' || ch == ',' ? "." : String.valueOf(ch));
+                        double h = Double.parseDouble(t.toString());
                         if (h > 0 && h <= 24) { store.setBudget(Math.round(h * 3_600_000)); changed(); }
                     } catch (NumberFormatException ignored) { }
                 })

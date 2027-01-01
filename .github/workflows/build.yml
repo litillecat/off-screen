@@ -1,5 +1,7 @@
 name: build
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -17,3 +19,9 @@ jobs:
         with:
           name: offscreen-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Publish APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk offscreen.apk
+          gh release create "v${{ github.run_number }}" offscreen.apk --title "off screen ${{ github.run_number }}" --notes "off screen" --latest
