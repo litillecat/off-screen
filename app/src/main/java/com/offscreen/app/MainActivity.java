@@ -49,7 +49,7 @@ public class MainActivity extends Activity {
         ring = new RingView(this);
         box.addView(ring, new LinearLayout.LayoutParams(-1, Ui.dp(this, 270)));
 
-        resume = Ui.button(this, "أكمل وقتي", Ui.TEAL & 0xFF0F9F8F, v -> { store.pause(false); changed(); });
+        resume = Ui.button(this, "أكمل وقتي", 0xFF0F9F8F, v -> { store.pause(false); changed(); });
         box.addView(resume, Ui.block(this, 8));
         box.addView(Ui.button(this, "تنظيم الوقت", Ui.ACCENT, v -> askTime()), Ui.block(this, 10));
         box.addView(Ui.button(this, "تطبيقات ضرورية جداً", Ui.CARD, v -> {
