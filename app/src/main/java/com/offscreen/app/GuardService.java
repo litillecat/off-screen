@@ -21,7 +21,7 @@ import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.inputmethod.InputMethodInfo;
 import android.view.inputmethod.InputMethodManager;
-import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.util.HashSet;
@@ -40,7 +40,7 @@ public class GuardService extends AccessibilityService {
     private boolean wasOn;
     private View overlay;
     private TextView overlayText;
-    private Button resumeButton;
+    private TextView resumeButton;
     private String lastStatus = "";
 
     private final Runnable tick = new Runnable() {
@@ -104,7 +104,7 @@ public class GuardService extends AccessibilityService {
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class),
                 PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, channel)
-                .setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentIntent(open);
+                .setSmallIcon(R.drawable.ic_stat).setContentIntent(open);
     }
 
     private Notification.Action action(String name, String label) {
@@ -160,44 +160,50 @@ public class GuardService extends AccessibilityService {
         if (pkg.equals("com.android.systemui") || keyboards().contains(pkg)) return;
         // نتجاهل أحداث شاشة القفل الخاصة فينا
         if (pkg.equals(getPackageName())
-                && !MainActivity.class.getName().contentEquals(String.valueOf(e.getClassName()))) return;
+                && !String.valueOf(e.getClassName()).endsWith("Activity")) return;
         current = pkg;
         refresh();
-    }
-
-    private Button button(LinearLayout box, String text, View.OnClickListener l) {
-        Button b = new Button(this);
-        b.setText(text);
-        b.setOnClickListener(l);
-        box.addView(b, new LinearLayout.LayoutParams(-1, -2));
-        return b;
     }
 
     private void show() {
         if (overlay == null) {
             LinearLayout box = new LinearLayout(this);
             box.setOrientation(LinearLayout.VERTICAL);
+            box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
             box.setGravity(Gravity.CENTER);
-            box.setPadding(60, 60, 60, 60);
-            box.setBackgroundColor(Color.rgb(15, 23, 42));
-            overlayText = new TextView(this);
-            overlayText.setTextColor(Color.WHITE);
-            overlayText.setTextSize(24);
-            overlayText.setGravity(Gravity.CENTER);
-            overlayText.setPadding(0, 0, 0, 60);
+            box.setPadding(Ui.dp(this, 30), Ui.dp(this, 30), Ui.dp(this, 30), Ui.dp(this, 30));
+            box.setBackgroundColor(Ui.BG);
+            ImageView moon = new ImageView(this);
+            moon.setImageResource(R.drawable.ic_moon);
+            moon.setBackground(Ui.round(this, Ui.ACCENT, 60));
+            box.addView(moon, new LinearLayout.LayoutParams(Ui.dp(this, 120), Ui.dp(this, 120)));
+            overlayText = Ui.text(this, "", 26, Color.WHITE);
+            overlayText.setPadding(0, Ui.dp(this, 22), 0, Ui.dp(this, 22));
             box.addView(overlayText);
-            resumeButton = button(box, "أكمل وقتي", v -> { store.pause(false); refresh(); });
-            button(box, "تمديد ١٥ دقيقة", v -> { store.extend(); refresh(); });
-            button(box, "إيقاف التنظيم لليوم كامل", v -> { store.stopToday(); refresh(); });
-            button(box, "الرئيسية", v -> {
+            resumeButton = Ui.button(this, "أكمل وقتي", 0xFF0F9F8F, v -> { store.pause(false); refresh(); });
+            box.addView(resumeButton, Ui.block(this, 10));
+            box.addView(Ui.button(this, "تمديد ١٥ دقيقة", Ui.ACCENT, v -> { store.extend(); refresh(); }),
+                    Ui.block(this, 10));
+            box.addView(Ui.button(this, "الرئيسية", Ui.CARD, v -> {
                 performGlobalAction(GLOBAL_ACTION_HOME);
                 current = homePackage();
                 refresh();
+            }), Ui.block(this, 10));
+            final boolean[] sure = {false};
+            TextView off = Ui.button(this, "إيقاف التنظيم لليوم كامل", Ui.CARD, null);
+            off.setTextColor(Ui.RED);
+            off.setOnClickListener(v -> {
+                if (sure[0]) { store.stopToday(); refresh(); }
+                else { sure[0] = true; off.setText("اضغط مرة ثانية للتأكيد"); }
             });
+            box.addView(off, Ui.block(this, 10));
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-1, -1,
                     WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.OPAQUE);
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
+            box.setAlpha(0);
             getSystemService(WindowManager.class).addView(box, lp);
+            box.animate().alpha(1).setDuration(250).start();
+            Ui.enter(box);
             overlay = box;
         }
         boolean timeLeft = store.left() > 0;
@@ -207,8 +213,10 @@ public class GuardService extends AccessibilityService {
 
     private void hide() {
         if (overlay == null) return;
-        getSystemService(WindowManager.class).removeView(overlay);
+        final View old = overlay;
         overlay = null;
+        old.animate().alpha(0).setDuration(180)
+                .withEndAction(() -> getSystemService(WindowManager.class).removeView(old)).start();
     }
 
     @Override public void onInterrupt() { }
